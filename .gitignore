@@ -1,0 +1,342 @@
+# ============================================
+# ROOT PROJECT GITIGNORE
+# Night Plate Detection YOLOv9c Project
+# ============================================
+
+# ============================================
+# PYTHON / BACKEND
+# ============================================
+
+# Virtual Environment
+venv/
+env/
+ENV/
+.venv/
+*.virtualenv
+
+# Python Cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Distribution / Packaging
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# PyInstaller
+*.manifest
+*.spec
+
+# Unit test / coverage
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+.hypothesis/
+.pytest_cache/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# pyenv
+.python-version
+
+# Celery
+celerybeat-schedule
+celerybeat.pid
+
+# SageMath
+*.sage.py
+
+# Spyder
+.spyderproject
+.spyproject
+
+# Rope
+.ropeproject
+
+# mkdocs
+/site
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Pyre
+.pyre/
+
+# ============================================
+# NODE / FRONTEND
+# ============================================
+
+# Dependencies
+node_modules/
+/.pnp
+.pnp.js
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# Testing
+/coverage
+
+# Production
+/build
+/dist
+
+# Misc
+.DS_Store
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ============================================
+# ENVIRONMENT & CONFIGURATION
+# ============================================
+
+# Environment variables
+.env
+.env.*
+!.env.example
+*.env
+
+# Configuration files with secrets
+config.local.js
+config.local.json
+secrets.json
+
+# ============================================
+# MODEL FILES (Large files)
+# ============================================
+
+# YOLO Models - Keep tracked models, ignore temp ones
+*.pt
+!yolov9c.pt
+*.onnx
+!yolov9c.onnx
+*.weights
+*.tflite
+*.mlmodel
+*.pb
+
+# ============================================
+# DATA FILES
+# ============================================
+
+# Videos
+backend/data/sample_videos/*.mp4
+backend/data/sample_videos/*.avi
+backend/data/sample_videos/*.mov
+frontend/src/components/Detection/data/sample_videos/*.mp4
+
+# Detection outputs
+backend/data/outputs/*.jpg
+backend/data/outputs/*.png
+backend/data/outputs/*.mp4
+backend/data/outputs/*.avi
+
+# Cropped images
+backend/data/crops/*.jpg
+backend/data/crops/*.png
+
+# CSV data files
+backend/data/*.csv
+!backend/data/.gitkeep
+
+# Logs
+backend/data/logs/*.log
+backend/data/logs/*.txt
+*.log
+
+# ============================================
+# DATABASE
+# ============================================
+
+# SQLite
+*.db
+*.sqlite
+*.sqlite3
+
+# MongoDB dumps
+dump/
+*.bson
+
+# ============================================
+# IDE & EDITOR
+# ============================================
+
+# VSCode
+.vscode/
+!.vscode/settings.json.example
+!.vscode/extensions.json
+.vscode/launch.json
+.vscode/settings.json
+
+# PyCharm
+.idea/
+*.iml
+*.iws
+
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+# Vim
+*.swp
+*.swo
+*~
+
+# Emacs
+*~
+\#*\#
+.\#*
+
+# ============================================
+# OPERATING SYSTEM
+# ============================================
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# Linux
+*~
+.directory
+.Trash-*
+
+# ============================================
+# TEMPORARY FILES
+# ============================================
+
+# General temp files
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+*.orig
+
+# ============================================
+# DOCUMENTATION (Generated)
+# ============================================
+
+# Keep markdown docs, ignore generated docs
+docs/_build/
+docs/.doctrees/
+
+# ============================================
+# SECURITY & CREDENTIALS
+# ============================================
+
+# SSH Keys
+*.pem
+*.key
+*.pub
+id_rsa*
+id_dsa*
+id_ecdsa*
+id_ed25519*
+
+# SSL Certificates
+*.crt
+*.cer
+*.p12
+*.pfx
+
+# JWT Secrets
+jwt_secret.txt
+*.secret
+
+# ============================================
+# DEPLOYMENT
+# ============================================
+
+# Docker
+*.dockerignore
+
+# Kubernetes
+*.kubeconfig
+
+# Terraform
+*.tfstate
+*.tfstate.backup
+.terraform/
+
+# ============================================
+# PROJECT SPECIFIC
+# ============================================
+
+# Test files
+test_*.py
+*_test.py
+test_model_loading.py
+
+# Benchmark results
+benchmark_*.txt
+performance_*.json
+
+# User-specific scripts (keep example scripts)
+backend/scripts/create_test_user.py
+backend/scripts/list_users.py
+
+# Summary/Report files (generated)
+*_SUMMARY.md
+*_REPORT.md
+API_VERIFICATION_REPORT.md
+DETECTION_FIXES_SUMMARY.md
+WEBCAM_FIX_SUMMARY.md
+
+# Streamlit app cache
+backend/streamlit_app/.streamlit/
+*.streamlit/
+
+# ============================================
+# KEEP THESE FILES (Examples/Templates)
+# ============================================
+
+!README.md
+!LICENSE
+!.gitignore
+!requirements.txt
+!package.json
+!.env.example
+!backend/data/.gitkeep
+!backend/data/crops/.gitkeep
+!backend/data/outputs/.gitkeep
+!backend/data/logs/.gitkeep

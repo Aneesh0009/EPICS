@@ -1,0 +1,444 @@
+# ============================================
+# BACKEND GITIGNORE
+# Flask + Python + YOLOv9c Detection System
+# ============================================
+
+# ============================================
+# PYTHON
+# ============================================
+
+# Virtual Environment
+venv/
+env/
+ENV/
+.venv/
+*.virtualenv
+
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# C extensions
+*.so
+
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# PyInstaller
+*.manifest
+*.spec
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
+
+# Translations
+*.mo
+*.pot
+
+# Django stuff:
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+
+# Flask stuff:
+instance/
+.webassets-cache
+
+# Scrapy stuff:
+.scrapy
+
+# Sphinx documentation
+docs/_build/
+
+# PyBuilder
+target/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# IPython
+profile_default/
+ipython_config.py
+
+# pyenv
+.python-version
+
+# pipenv
+Pipfile.lock
+
+# PEP 582
+__pypackages__/
+
+# Celery stuff
+celerybeat-schedule
+celerybeat.pid
+
+# SageMath parsed files
+*.sage.py
+
+# Environments
+.env
+.env.*
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Spyder project settings
+.spyderproject
+.spyproject
+
+# Rope project settings
+.ropeproject
+
+# mkdocs documentation
+/site
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Pyre type checker
+.pyre/
+
+# ============================================
+# MODEL FILES
+# ============================================
+
+# YOLO Model Weights (large files)
+models/*.pt
+!models/yolov9c.pt
+models/*.onnx
+!models/yolov9c.onnx
+models/*.weights
+models/*.tflite
+models/*.mlmodel
+models/*.pb
+models/*.pth
+models/*.h5
+
+# Temporary model files
+models/temp_*
+models/*.tmp
+
+# Downloaded model checkpoints
+models/checkpoints/
+*.checkpoint
+
+# ============================================
+# DATA FILES
+# ============================================
+
+# Sample Videos (can be large)
+data/sample_videos/*.mp4
+data/sample_videos/*.avi
+data/sample_videos/*.mov
+data/sample_videos/*.mkv
+data/sample_videos/*.flv
+data/sample_videos/*.wmv
+
+# Detection outputs
+data/outputs/*.jpg
+data/outputs/*.jpeg
+data/outputs/*.png
+data/outputs/*.mp4
+data/outputs/*.avi
+data/outputs/*.txt
+
+# Cropped plate images
+data/crops/*.jpg
+data/crops/*.jpeg
+data/crops/*.png
+
+# CSV/Excel data
+data/*.csv
+data/*.xlsx
+data/*.xls
+!data/detections.csv.example
+
+# Logs
+data/logs/*.log
+data/logs/*.txt
+*.log
+
+# Keep directory structure
+!data/.gitkeep
+!data/crops/.gitkeep
+!data/outputs/.gitkeep
+!data/logs/.gitkeep
+!data/sample_videos/.gitkeep
+
+# ============================================
+# DATABASE
+# ============================================
+
+# SQLite databases
+*.db
+*.sqlite
+*.sqlite3
+
+# MongoDB dumps
+dump/
+*.bson
+*.json.gz
+
+# ============================================
+# CONFIGURATION & SECRETS
+# ============================================
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+*.env
+!.env.example
+
+# Configuration with secrets
+config.local.py
+secrets.py
+credentials.json
+service-account.json
+
+# JWT secrets
+jwt_secret.txt
+*.secret
+
+# SSL certificates
+*.pem
+*.key
+*.crt
+*.cer
+*.p12
+*.pfx
+
+# ============================================
+# STREAMLIT APP
+# ============================================
+
+# Streamlit cache
+streamlit_app/.streamlit/
+*.streamlit/
+
+# Streamlit secrets
+streamlit_app/secrets.toml
+
+# Streamlit model files
+streamlit_app/*.pt
+!streamlit_app/yolov8n.pt
+
+# ============================================
+# FLASK
+# ============================================
+
+# Flask instance folder
+instance/
+
+# Flask session files
+flask_session/
+
+# Werkzeug cache
+.webassets-cache
+
+# ============================================
+# TESTING
+# ============================================
+
+# Test files
+test_*.py
+*_test.py
+tests/__pycache__/
+.pytest_cache/
+
+# Test data
+test_data/
+test_outputs/
+
+# Coverage reports
+.coverage
+coverage.xml
+htmlcov/
+
+# ============================================
+# SCRIPTS (Development)
+# ============================================
+
+# Temporary test scripts
+scripts/test_*.py
+scripts/temp_*.py
+
+# User-specific utility scripts
+scripts/create_test_user.py
+scripts/list_users.py
+scripts/reset_password.py
+
+# Keep example scripts
+!scripts/*.example.py
+
+# ============================================
+# BENCHMARKING & PROFILING
+# ============================================
+
+# Benchmark results
+benchmark_*.txt
+benchmark_*.json
+performance_*.json
+
+# Profiling data
+*.prof
+*.pstats
+
+# ============================================
+# TEMPORARY FILES
+# ============================================
+
+# General temp files
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+*~
+*.orig
+
+# Python temp files
+*.pyc.bak
+
+# ============================================
+# IDE & EDITOR
+# ============================================
+
+# VSCode
+.vscode/
+*.code-workspace
+
+# PyCharm
+.idea/
+*.iml
+*.iws
+
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+# Vim
+*.swp
+*.swo
+
+# Emacs
+*~
+\#*\#
+.\#*
+
+# ============================================
+# OPERATING SYSTEM
+# ============================================
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# Linux
+*~
+.directory
+.Trash-*
+
+# ============================================
+# DOCUMENTATION (Generated)
+# ============================================
+
+# API documentation
+api_docs/
+docs/_build/
+
+# Generated reports
+*_REPORT.md
+*_SUMMARY.md
+API_VERIFICATION_REPORT.md
+DETECTION_FIXES_SUMMARY.md
+
+# ============================================
+# DEPLOYMENT
+# ============================================
+
+# Docker
+.dockerignore
+
+# Gunicorn
+gunicorn.log
+access.log
+error.log
+
+# Supervisor
+supervisord.log
+supervisord.pid
+
+# PM2
+.pm2/
+
+# ============================================
+# KEEP THESE FILES
+# ============================================
+
+# Essential files
+!requirements.txt
+!README.md
+!LICENSE
+!.gitignore
+!Dockerfile
+!docker-compose.yml
+
+# Example/template files
+!.env.example
+!config.example.py
+
+# Documentation
+!DEPLOYMENT.md
+!API_DOCS.md

@@ -1,0 +1,368 @@
+# ============================================
+# FRONTEND GITIGNORE
+# React + Bootstrap License Plate Detection UI
+# ============================================
+
+# ============================================
+# DEPENDENCIES
+# ============================================
+
+# Node modules
+node_modules/
+/.pnp
+.pnp.js
+/pnp/
+.yarn/
+
+# Package locks (keeping package-lock.json for consistency)
+# yarn.lock
+# pnpm-lock.yaml
+
+# ============================================
+# TESTING
+# ============================================
+
+# Test coverage
+/coverage
+.nyc_output/
+test-results/
+junit.xml
+.jest-cache/
+
+# ============================================
+# PRODUCTION BUILD
+# ============================================
+
+# Production build output
+/build
+/dist
+/.next
+/out
+/static
+
+# ============================================
+# DEVELOPMENT
+# ============================================
+
+# Development environment
+.env
+.env.local
+.env.development
+.env.development.local
+.env.test.local
+.env.production.local
+
+# React Scripts
+.eslintcache
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+.pnpm-debug.log*
+
+# Runtime data
+pids
+*.pid
+*.seed
+*.pid.lock
+
+# ============================================
+# EDITORS & IDEs
+# ============================================
+
+# VSCode
+.vscode/
+!.vscode/extensions.json
+!.vscode/settings.json.example
+*.code-workspace
+
+# WebStorm / IntelliJ
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+# Vim
+*.swp
+*.swo
+*~
+
+# Emacs
+*~
+\#*\#
+.\#*
+
+# ============================================
+# OPERATING SYSTEM
+# ============================================
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.DocumentRevisions-V100
+.fseventsd
+.Spotlight-V100
+.TemporaryItems
+.Trashes
+.VolumeIcon.icns
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+*.stackdump
+[Dd]esktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# Linux
+*~
+.directory
+.Trash-*
+.nfs*
+
+# ============================================
+# REACT SPECIFIC
+# ============================================
+
+# Service worker
+service-worker.js
+workbox-*.js
+sw.js
+
+# React profiler
+react-profiler.json
+
+# Storybook
+storybook-static/
+.out/
+
+# ============================================
+# SASS / CSS
+# ============================================
+
+# Sass cache
+.sass-cache/
+*.css.map
+*.sass.map
+*.scss.map
+
+# Less cache
+.less-cache/
+
+# ============================================
+# WEBPACK & BUNDLERS
+# ============================================
+
+# Webpack
+.webpack/
+webpack-stats.json
+
+# Parcel
+.parcel-cache/
+.cache/
+
+# Vite
+.vite/
+vite.config.js.timestamp-*
+
+# Rollup
+.rollup.cache/
+
+# ============================================
+# TYPESCRIPT
+# ============================================
+
+# TypeScript cache
+*.tsbuildinfo
+.tscache/
+
+# ============================================
+# MISC
+# ============================================
+
+# npm cache
+.npm
+
+# REPL history
+.node_repl_history
+
+# ESLint cache
+.eslintcache
+
+# Stylelint cache
+.stylelintcache
+
+# Microbundle cache
+.rpt2_cache/
+.rts2_cache_cjs/
+.rts2_cache_es/
+.rts2_cache_umd/
+
+# Output of 'npm pack'
+*.tgz
+
+# Yarn Integrity file
+.yarn-integrity
+
+# Serverless directories
+.serverless/
+
+# FuseBox cache
+.fusebox/
+
+# DynamoDB Local files
+.dynamodb/
+
+# TernJS port file
+.tern-port
+
+# Stores VSCode versions
+.vscode-test
+
+# yarn v2
+.yarn/cache
+.yarn/unplugged
+.yarn/build-state.yml
+.yarn/install-state.gz
+.pnp.*
+
+# ============================================
+# PROJECT SPECIFIC
+# ============================================
+
+# Sample videos (can be large)
+src/components/Detection/data/sample_videos/*.mp4
+src/components/Detection/data/sample_videos/*.avi
+src/components/Detection/data/sample_videos/*.mov
+
+# Uploaded files
+public/uploads/
+src/uploads/
+
+# Generated documentation
+docs/build/
+
+# API mocks
+src/mocks/generated/
+
+# Component snapshots (if not tracking)
+**/__snapshots__/**/*.snap
+
+# Style guide exports
+styleguide/
+style-guide-dist/
+
+# ============================================
+# SECURITY
+# ============================================
+
+# API keys and secrets
+.secrets
+secrets.json
+config/secrets.js
+
+# JWT tokens
+jwt.secret
+
+# SSL certificates
+*.pem
+*.key
+*.crt
+*.cer
+
+# ============================================
+# TEMPORARY FILES
+# ============================================
+
+# General temp
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+*.orig
+
+# Webpack temp
+.webpack-temp/
+
+# ============================================
+# ARCHIVES
+# ============================================
+
+*.zip
+*.tar.gz
+*.rar
+*.7z
+
+# ============================================
+# DOCUMENTATION (Generated)
+# ============================================
+
+# Generated docs
+/docs/build
+/docs/.docusaurus
+
+# API documentation
+api-docs/
+
+# Component documentation
+component-docs/
+
+# Generated summary files
+*_SUMMARY.md
+*_REPORT.md
+SECURITY.md
+
+# ============================================
+# DEPLOYMENT
+# ============================================
+
+# Vercel
+.vercel
+
+# Netlify
+.netlify
+
+# Firebase
+.firebase/
+firebase-debug.log
+firebaserc
+
+# Amplify
+amplify/
+.amplifyrc
+
+# ============================================
+# KEEP THESE FILES
+# ============================================
+
+# Essential files
+!package.json
+!README.md
+!LICENSE
+!.gitignore
+
+# Configuration examples
+!.env.example
+!config.example.js
+
+# Public assets (keep small essential files)
+!public/favicon.ico
+!public/logo*.png
+!public/manifest.json
+!public/robots.txt
+
+# Documentation
+!README.md
+!CONTRIBUTING.md
+!CHANGELOG.md
