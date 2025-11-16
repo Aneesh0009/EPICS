@@ -187,17 +187,24 @@ class PlateTextCleaner:
     """Advanced text cleaning and correction for license plates."""
     def __init__(self):
         """Initialize text cleaner."""
+        # OCR confusion mappings for context-aware corrections
         self.char_corrections = {
-            'O': '0', 'I': '1', 'L': '1', 'l': '1', 'i': '1',  # L is commonly confused with 1
+            'O': '0', 'I': '1', 'L': '1', 'l': '1', 'i': '1',
             'S': '5', 'B': '8', 'Z': '2', 'G': '6',
-            'Q': '0', 'D': '0'  # Additional common OCR errors
+            'Q': '0', 'D': '0'
         }
+        # All valid Indian state/UT codes + special codes
         self.valid_state_codes = {
             'AP', 'AR', 'AS', 'BR', 'CG', 'GA', 'GJ', 'HR', 'HP', 'JH',
             'KA', 'KL', 'MP', 'MH', 'MN', 'ML', 'MZ', 'NL', 'OD', 'PB',
             'RJ', 'SK', 'TN', 'TR', 'UP', 'UK', 'WB', 'AN', 'CH', 'DN',
-            'DD', 'DL', 'LD', 'PY', 'LA', 'TS'
+            'DD', 'DL', 'LD', 'PY', 'LA', 'TS',
+            # Special codes
+            'BH',  # Bharat Series
+            'CC', 'CD', 'UN',  # Diplomat
         }
+        # Special plate prefixes
+        self.special_prefixes = {'TR', 'TEMP', 'TEMPORARY', 'CC', 'CD', 'UN', 'BH'}
 
     def clean(self, text: str) -> str:
         """Clean and correct OCR text with smart position-aware corrections."""
@@ -210,7 +217,46 @@ class PlateTextCleaner:
         
         # Smart position-aware correction
         text = self._apply_smart_corrections(text)
+        # Validate and correct state code
+        text = self._correct_invalid_state_code(text)
         text = self._standardize_format(text)
+        return text
+    
+    def _correct_invalid_state_code(self, text: str) -> str:
+        """Correct invalid state codes using similarity matching."""
+        clean = text.replace(' ', '').replace('-', '')
+        
+        if len(clean) < 2:
+            return text
+        
+        # Extract potential state code (first 2 chars)
+        state_code = clean[:2]
+        
+        # If valid, return as-is
+        if state_code in self.valid_state_codes:
+            return text
+        
+        # Only correct CONFIRMED invalid codes that are common OCR errors
+        # Be conservative - don't change codes that might be valid
+        corrections = {
+            'HH': 'MH',  # HH is not valid, likely Maharashtra (M looks like HH)
+            'IH': 'MH',  # I+H misread of M
+            'NH': 'MH',  # N+H misread of M
+            'HL': 'ML',  # Meghalaya misread
+            'HI': 'MH',  # Another M misread
+            # Remove KH→KA: KH could be valid old format, and we might be changing correct readings
+            # Remove other ambiguous corrections
+        }
+        
+        if state_code in corrections:
+            corrected_code = corrections[state_code]
+            # Replace in original text preserving formatting
+            corrected_text = corrected_code + clean[2:]
+            # Re-apply formatting
+            if ' ' in text or '-' in text:
+                return self._standardize_format(corrected_text)
+            return corrected_text
+        
         return text
     
     def _apply_smart_corrections(self, text: str) -> str:
@@ -223,38 +269,55 @@ class PlateTextCleaner:
         
         corrected = []
         
-        # Positions 0-1: State code (letters only)
+        # Positions 0-1: State code (LETTERS ONLY - never convert to digits)
         for i in range(min(2, len(clean))):
             char = clean[i]
-            if char.isdigit():
-                # Try to convert digit back to letter
+            if char.isalpha():
+                # Keep letters as-is (MH should stay MH, not become IH/NH/HH)
+                corrected.append(char)
+            elif char.isdigit():
+                # Only convert obvious digit→letter if it makes a valid state code
                 if char == '0':
                     corrected.append('O')
                 elif char == '1':
                     corrected.append('I')
                 else:
-                    corrected.append(char)  # Keep as is
+                    corrected.append(char)  # Keep digit if unsure
             else:
                 corrected.append(char)
         
-        # Positions 2-3: District code (numbers only)
+        # Positions 2-3: District code (NUMBERS ONLY)
         for i in range(2, min(4, len(clean))):
             char = clean[i]
-            if char.isalpha():
-                # Convert common letter errors to numbers
-                if char in self.char_corrections:
-                    corrected.append(self.char_corrections[char])
+            if char.isdigit():
+                # Keep numbers as-is
+                corrected.append(char)
+            elif char.isalpha():
+                # Convert only common OCR letter→number errors
+                if char == 'O':
+                    corrected.append('0')
+                elif char in ('I', 'L'):
+                    corrected.append('1')
+                elif char in ('Z', 'z'):  # Z is often misread 2
+                    corrected.append('2')
+                elif char == 'S':
+                    corrected.append('5')
+                elif char == 'B':
+                    corrected.append('8')
                 else:
-                    corrected.append(char)
+                    corrected.append(char)  # Keep if unsure
             else:
                 corrected.append(char)
         
-        # Positions 4 to -4: Series code (letters, could be 1 or 2 chars)
+        # Positions 4 to -4: Series code (LETTERS, 1-2 chars)
         series_end = len(clean) - 4
         for i in range(4, series_end):
             char = clean[i]
-            if char.isdigit():
-                # Series should be letters, try to convert
+            if char.isalpha():
+                # Keep letters as-is
+                corrected.append(char)
+            elif char.isdigit():
+                # Convert only obvious digit→letter for series
                 if char == '0':
                     corrected.append('O')
                 elif char == '1':
@@ -264,13 +327,26 @@ class PlateTextCleaner:
             else:
                 corrected.append(char)
         
-        # Last 4 positions: Unique number (numbers only)
+        # Last 4 positions: Unique number (NUMBERS ONLY)
         for i in range(max(series_end, 4), len(clean)):
             char = clean[i]
-            if char.isalpha():
-                # Convert letters to numbers
-                if char in self.char_corrections:
-                    corrected.append(self.char_corrections[char])
+            if char.isdigit():
+                # Keep numbers as-is
+                corrected.append(char)
+            elif char.isalpha():
+                # Convert letters to numbers for last 4 digits
+                if char == 'O':
+                    corrected.append('0')
+                elif char in ('I', 'L'):
+                    corrected.append('1')
+                elif char in ('Z', 'z'):  # Z is often misread 2
+                    corrected.append('2')
+                elif char == 'S':
+                    corrected.append('5')
+                elif char == 'B':
+                    corrected.append('8')
+                elif char == 'G':
+                    corrected.append('6')
                 else:
                     corrected.append(char)
             else:

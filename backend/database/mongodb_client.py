@@ -3,8 +3,12 @@ MongoDB Client
 Manages MongoDB connection and database access
 """
 from pymongo import MongoClient
-from pymongo.errors import ConnectionFailure, ServerSelectionTimeoutError
-from typing import Optional
+from pymongo.errors import (
+    ConnectionFailure,
+    ServerSelectionTimeoutError,
+    ConfigurationError,
+)
+from typing import Optional, Tuple
 import sys
 from pathlib import Path
 
@@ -20,6 +24,12 @@ class MongoDBClient:
     _instance: Optional['MongoDBClient'] = None
     _client: Optional[MongoClient] = None
     _db = None
+
+    _CONNECT_EXCEPTIONS: Tuple[type, ...] = (
+        ConnectionFailure,
+        ServerSelectionTimeoutError,
+        ConfigurationError,
+    )
     
     def __new__(cls):
         if cls._instance is None:
@@ -32,25 +42,73 @@ class MongoDBClient:
         pass
     
     def _connect(self):
-        """Establish MongoDB connection."""
+        """Establish MongoDB connection with fallback strategies."""
         if self._client is not None:
             return  # Already connected
-            
+
+        if Config.MONGODB_FORCE_MOCK:
+            self._use_mock(reason="forced by configuration")
+            return
+
+        errors = []
+
         try:
-            self._client = MongoClient(
-                Config.MONGODB_URI,
-                serverSelectionTimeoutMS=5000,
-                connectTimeoutMS=10000,
-            )
-            # Test connection
-            self._client.admin.command('ping')
-            self._db = self._client[Config.MONGODB_DB_NAME]
-            print(f"✓ Connected to MongoDB: {Config.MONGODB_DB_NAME}")
-        except (ConnectionFailure, ServerSelectionTimeoutError) as e:
-            print(f"✗ Failed to connect to MongoDB: {e}")
-            self._client = None
-            self._db = None
+            self._connect_with_uri(Config.MONGODB_URI, label="primary")
+            return
+        except self._CONNECT_EXCEPTIONS as exc:
+            errors.append(f"Primary URI failed: {exc}")
+
+        if (
+            Config.MONGODB_ENABLE_FALLBACK
+            and Config.MONGODB_FALLBACK_URI
+            and Config.MONGODB_FALLBACK_URI != Config.MONGODB_URI
+        ):
+            try:
+                self._connect_with_uri(Config.MONGODB_FALLBACK_URI, label="fallback")
+                print("⚠️  Using fallback MongoDB URI")
+                return
+            except self._CONNECT_EXCEPTIONS as exc:
+                errors.append(f"Fallback URI failed: {exc}")
+
+        if Config.MONGODB_USE_MOCK_ON_FAILURE:
+            try:
+                self._use_mock(reason="connection fallback")
+                return
+            except ImportError as exc:
+                errors.append(
+                    "Mongomock fallback requested but module not installed. "
+                    "Add 'mongomock' to requirements."
+                )
+                errors.append(str(exc))
+
+        self._client = None
+        self._db = None
+        error_message = "\n - ".join(errors) if errors else "no diagnostics"
+        raise RuntimeError(
+            "Unable to connect to MongoDB. Errors encountered:\n - " + error_message
+        )
+
+    def _connect_with_uri(self, uri: str, label: str) -> None:
+        """Connect to MongoDB using provided URI."""
+        self._client = MongoClient(
+            uri,
+            serverSelectionTimeoutMS=5000,
+            connectTimeoutMS=10000,
+        )
+        self._client.admin.command('ping')
+        self._db = self._client[Config.MONGODB_DB_NAME]
+        print(f"✓ Connected to MongoDB ({label}): {Config.MONGODB_DB_NAME}")
+
+    def _use_mock(self, reason: str) -> None:
+        """Use in-memory mongomock client when MongoDB is unavailable."""
+        try:
+            import mongomock
+        except ImportError:
             raise
+
+        self._client = mongomock.MongoClient()
+        self._db = self._client[Config.MONGODB_DB_NAME]
+        print(f"⚠️  Using in-memory MongoDB via mongomock ({reason}).")
     
     @property
     def db(self):

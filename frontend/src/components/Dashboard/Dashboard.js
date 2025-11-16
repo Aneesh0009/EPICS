@@ -1,5 +1,5 @@
 import { useState, useContext } from 'react';
-import { Tabs, Tab, Card } from 'react-bootstrap';
+import { Tabs, Tab, Card, Button } from 'react-bootstrap';
 import { AuthContext } from '../../context/AuthContext';
 import { ConfigContext } from '../../context/ConfigContext';
 
@@ -11,6 +11,8 @@ import LogsViewer from './LogsViewer';
 import HelpSection from '../common/HelpSection';
 
 import VideoUpload from '../Detection/VideoUpload';
+import PreviewDetections from '../Detection/PreviewDetections';
+import ManualReviewCrops from '../Detection/ManualReviewCrops';
 import RTSPStream from '../Detection/RTSPStream';
 import WebcamLive from '../Detection/WebcamLive';
 
@@ -26,11 +28,24 @@ const Dashboard = () => {
   const [activeTab, setActiveTab] = useState('upload');
   const [sessionId] = useState(() => `session_${Date.now()}`);
   const [liveResults, setLiveResults] = useState([]);
+  const [showPreview, setShowPreview] = useState(false);
 
   const handleDetectionComplete = (results) => {
     if (results && results.length > 0) {
       setLiveResults((prev) => [...results, ...prev].slice(0, 50));
     }
+    // Show preview after detection completes
+    setShowPreview(true);
+  };
+
+  const handlePreviewConfirm = (tableType) => {
+    // Don't hide tables when one is saved - user might want to save the other
+    console.log(`${tableType} table saved`);
+  };
+
+  const handleCloseTables = () => {
+    // Manual close to dismiss both tables
+    setShowPreview(false);
   };
 
   return (
@@ -66,7 +81,36 @@ const Dashboard = () => {
             <Tabs activeKey={activeTab} onSelect={(k) => setActiveTab(k)} className="mb-3">
               {/* Upload Video */}
               <Tab eventKey="upload" title="📤 Upload Video">
-                <VideoUpload />
+                <VideoUpload 
+                  sessionId={sessionId}
+                  onDetectionComplete={handleDetectionComplete}
+                />
+                
+                {/* Preview Detections Table - Shows after video processing */}
+                {showPreview && (
+                  <>
+                    <PreviewDetections 
+                      sessionId={sessionId}
+                      onConfirm={handlePreviewConfirm}
+                    />
+                    
+                    {/* Manual Review Crops - OCR < 10% */}
+                    <ManualReviewCrops 
+                      sessionId={sessionId}
+                    />
+                    
+                    {/* Close/Clear All Button */}
+                    <div className="text-center mt-3 mb-4">
+                      <Button 
+                        variant="outline-secondary" 
+                        size="lg"
+                        onClick={handleCloseTables}
+                      >
+                        ✕ Close All Tables & Process New Video
+                      </Button>
+                    </div>
+                  </>
+                )}
               </Tab>
 
               {/* Webcam */}

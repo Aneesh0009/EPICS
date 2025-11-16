@@ -17,9 +17,10 @@ class LicensePlateDetector:
     def __init__(
         self,
         model_path: str = "models/yolov9c.pt",
-        conf_threshold: float = 0.5,
-        iou_threshold: float = 0.45,
-        device: str = "cuda"
+        conf_threshold: float = 0.10,
+        iou_threshold: float = 0.30,
+        device: str = "cuda",
+        multi_scale: bool = True
     ):
         """
         Initialize the license plate detector.
@@ -41,6 +42,7 @@ class LicensePlateDetector:
         self.model_path = model_path_obj
         self.conf_threshold = conf_threshold
         self.iou_threshold = iou_threshold
+        self.multi_scale = multi_scale
         
         # Set device with CUDA availability check
         if device == "cuda":
@@ -137,66 +139,112 @@ class LicensePlateDetector:
         return_crops: bool
     ) -> Tuple[List[List[int]], List[float], List[np.ndarray]]:
         """
-        PyTorch inference implementation using documented Boxes API.
+        PyTorch inference implementation using documented Boxes API with multi-scale detection.
         Args:
             frame: Input BGR image
             return_crops: Whether to return cropped regions
         Returns:
             Tuple of (boxes, confidences, crops)
         """
-        results = self.model.predict(
-            frame,
-            conf=self.conf_threshold,
-            iou=self.iou_threshold,
-            verbose=False
-        )
-        boxes = []
-        confidences = []
-        crops = []
+        # Pre-enhance image for better detection (helps with difficult plates)
+        # Apply mild CLAHE to improve contrast
+        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+        enhanced_gray = clahe.apply(gray)
+        frame_enhanced = cv2.cvtColor(enhanced_gray, cv2.COLOR_GRAY2BGR)
         
-        if len(results) > 0 and results[0].boxes is not None:
-            # Use documented Boxes API instead of per-box iteration
-            det = results[0].boxes
+        # Multi-scale detection: test at different image sizes
+        all_boxes = []
+        all_confidences = []
+        
+        if self.multi_scale:
+            # Test at original size and 0.8x, 1.2x scales
+            scales = [0.8, 1.0, 1.2]
+        else:
+            scales = [1.0]
+        
+        h_orig, w_orig = frame.shape[:2]
+        
+        for scale in scales:
+            if scale != 1.0:
+                h_scaled = int(h_orig * scale)
+                w_scaled = int(w_orig * scale)
+                frame_scaled = cv2.resize(frame_enhanced, (w_scaled, h_scaled), interpolation=cv2.INTER_LINEAR)
+            else:
+                frame_scaled = frame_enhanced
             
-            # Extract arrays directly from Boxes object
-            xyxy_coords = det.xyxy.cpu().numpy().astype(int)
-            conf_scores = det.conf.cpu().numpy()
+            results = self.model.predict(
+                frame_scaled,
+                conf=self.conf_threshold,
+                iou=self.iou_threshold,
+                verbose=False
+            )
             
-            # Get frame dimensions
-            h, w = frame.shape[:2]
-            
-            # Process each detection
-            for xyxy, conf in zip(xyxy_coords, conf_scores):
-                x1, y1, x2, y2 = xyxy
+            # Extract detections and scale back to original size
+            if len(results) > 0 and results[0].boxes is not None:
+                det = results[0].boxes
+                xyxy_coords = det.xyxy.cpu().numpy().astype(int)
+                conf_scores = det.conf.cpu().numpy()
                 
-                # Ensure coordinates are within image bounds
-                x1, y1 = max(0, x1), max(0, y1)
-                x2, y2 = min(w, x2), min(h, y2)
-                
-                # Skip invalid boxes
-                if x2 > x1 and y2 > y1:
-                    boxes.append([int(x1), int(y1), int(x2), int(y2)])
-                    confidences.append(float(conf))
+                for xyxy, conf in zip(xyxy_coords, conf_scores):
+                    x1, y1, x2, y2 = xyxy
                     
-                    # Crop plate region with padding for better OCR
-                    if return_crops:
-                        # Add 10% padding on all sides to capture full plate text
-                        box_w = x2 - x1
-                        box_h = y2 - y1
-                        pad_x = int(box_w * 0.1)
-                        pad_y = int(box_h * 0.1)
-                        
-                        # Calculate padded coordinates
-                        crop_x1 = max(0, x1 - pad_x)
-                        crop_y1 = max(0, y1 - pad_y)
-                        crop_x2 = min(w, x2 + pad_x)
-                        crop_y2 = min(h, y2 + pad_y)
-                        
-                        crop = frame[crop_y1:crop_y2, crop_x1:crop_x2].copy()
-                        crops.append(crop)
-                elif return_crops:
-                    # Add placeholder crop for invalid boxes
-                    crops.append(np.zeros((50, 150, 3), dtype=np.uint8))
+                    # Scale back to original size
+                    if scale != 1.0:
+                        x1 = int(x1 / scale)
+                        y1 = int(y1 / scale)
+                        x2 = int(x2 / scale)
+                        y2 = int(y2 / scale)
+                    
+                    # Ensure within bounds
+                    x1, y1 = max(0, x1), max(0, y1)
+                    x2, y2 = min(w_orig, x2), min(h_orig, y2)
+                    
+                    if x2 > x1 and y2 > y1:
+                        all_boxes.append([x1, y1, x2, y2])
+                        all_confidences.append(float(conf))
+        
+        # Apply NMS to remove duplicates from multi-scale detection
+        if len(all_boxes) > 0:
+            indices = cv2.dnn.NMSBoxes(
+                all_boxes,
+                all_confidences,
+                self.conf_threshold,
+                self.iou_threshold
+            )
+            
+            if len(indices) > 0:
+                indices = indices.flatten()
+                all_boxes = [all_boxes[i] for i in indices]
+                all_confidences = [all_confidences[i] for i in indices]
+        
+        # Use multi-scale results
+        boxes = all_boxes
+        confidences = all_confidences
+        
+        # Get frame dimensions
+        h, w = frame.shape[:2]
+        
+        # Create crops with padding
+        crops = []
+        for box in boxes:
+            if return_crops:
+                x1, y1, x2, y2 = box
+                
+                # Add 10% padding on all sides to capture full plate text
+                box_w = x2 - x1
+                box_h = y2 - y1
+                pad_x = int(box_w * 0.1)
+                pad_y = int(box_h * 0.1)
+                
+                # Calculate padded coordinates
+                crop_x1 = max(0, x1 - pad_x)
+                crop_y1 = max(0, y1 - pad_y)
+                crop_x2 = min(w, x2 + pad_x)
+                crop_y2 = min(h, y2 + pad_y)
+                
+                crop = frame[crop_y1:crop_y2, crop_x1:crop_x2].copy()
+                crops.append(crop)
         
         return boxes, confidences, crops
     

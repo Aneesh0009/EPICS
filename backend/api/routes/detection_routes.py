@@ -284,6 +284,191 @@ def get_session_detections(session_id):
         return {'error': f'Failed to fetch session: {str(e)}'}, 500
 
 
+@detection_bp.route('/preview/<session_id>', methods=['GET'])
+def get_preview_detections(session_id):
+    """
+    Get preview detections for validation display.
+    Returns top 2 detected plates with their best crop images.
+    """
+    try:
+        user_info, error, status = get_user_from_request()
+        if error:
+            return error, status
+        
+        # Get preview detections from service
+        previews = detection_service.get_preview_detections(session_id)
+        
+        return {
+            'message': 'Preview detections retrieved',
+            'previews': previews,
+            'count': len(previews)
+        }, 200
+        
+    except Exception as e:
+        return {'error': f'Failed to fetch previews: {str(e)}'}, 500
+
+
+@detection_bp.route('/confirm-detections', methods=['POST'])
+def confirm_detections():
+    """
+    Confirm and save preview detections to database.
+    Request: { "session_id": "...", "detection_ids": [track_ids to confirm] }
+    """
+    try:
+        user_info, error, status = get_user_from_request()
+        if error:
+            return error, status
+        
+        data = request.get_json()
+        session_id = data.get('session_id')
+        track_ids = data.get('track_ids', [])  # List of track IDs to confirm
+        
+        if not session_id:
+            return {'error': 'session_id required'}, 400
+        
+        # Get preview detections
+        previews = detection_service.preview_buffer.get(session_id, [])
+        
+        saved_count = 0
+        detection_repo = DetectionRepository()
+        
+        for preview in previews:
+            # If track_ids specified, only save those
+            if track_ids and preview['track_id'] not in track_ids:
+                continue
+            
+            try:
+                # Read crop image
+                crop_path = Path(preview['crop_path'])
+                if crop_path.exists():
+                    crop_img = cv2.imread(str(crop_path))
+                    
+                    # Save to database
+                    detection_id = detection_repo.save_detection(
+                        user_id=user_info['user_id'],
+                        username=user_info['username'],
+                        plate_text=preview['plate_text'],
+                        confidence=preview['confidence'],
+                        cropped_plate=crop_img,
+                        bbox=preview['bbox'],
+                        track_id=preview['track_id'],
+                        frame_number=preview['frame_num'],
+                        is_valid=True,
+                        session_id=session_id
+                    )
+                    saved_count += 1
+                    print(f"✓ Confirmed and saved: {preview['plate_text']} (ID={detection_id})")
+            except Exception as e:
+                print(f"  Warning: Failed to save preview detection: {e}")
+                continue
+        
+        return {
+            'message': f'Successfully saved {saved_count} detections',
+            'saved_count': saved_count
+        }, 200
+        
+    except Exception as e:
+        return {'error': f'Failed to confirm detections: {str(e)}'}, 500
+
+
+@detection_bp.route('/manual-review/<session_id>', methods=['GET'])
+def get_manual_review_crops(session_id):
+    """
+    Get manual review crops (OCR < 10%) for human validation.
+    Returns the best crop image from each low-confidence track.
+    """
+    try:
+        user_info, error, status = get_user_from_request()
+        if error:
+            return error, status
+        
+        # Get manual review crops from service
+        crops = detection_service.get_manual_review_crops(session_id)
+        
+        return {
+            'message': 'Manual review crops retrieved',
+            'crops': crops,
+            'count': len(crops)
+        }, 200
+        
+    except Exception as e:
+        return {'error': f'Failed to fetch manual review crops: {str(e)}'}, 500
+
+
+@detection_bp.route('/confirm-manual-review', methods=['POST'])
+def confirm_manual_review():
+    """
+    Confirm and save manual review crops with user-entered plate text.
+    Request: { 
+        "session_id": "...", 
+        "crops": [
+            {
+                "track_id": 1, 
+                "plate_text": "MH 02 FU 9779", 
+                "confidence": 0.92,
+                "frame_num": 46,
+                "crop_path": "path/to/crop.jpg"
+            }
+        ]
+    }
+    """
+    try:
+        user_info, error, status = get_user_from_request()
+        if error:
+            return error, status
+        
+        data = request.get_json()
+        session_id = data.get('session_id')
+        crops_to_save = data.get('crops', [])
+        
+        if not session_id:
+            return {'error': 'session_id required'}, 400
+        
+        if not crops_to_save:
+            return {'error': 'No crops provided'}, 400
+        
+        saved_count = 0
+        detection_repo = DetectionRepository()
+        
+        for crop_data in crops_to_save:
+            try:
+                # Read crop image from disk
+                crop_path = Path(crop_data['crop_path'])
+                if crop_path.exists():
+                    crop_img = cv2.imread(str(crop_path))
+                    
+                    # Get bbox from image dimensions (approximate)
+                    h, w = crop_img.shape[:2]
+                    bbox = [0, 0, w, h]  # x, y, width, height
+                    
+                    # Save to database with user-entered plate text
+                    detection_id = detection_repo.save_detection(
+                        user_id=user_info['user_id'],
+                        username=user_info['username'],
+                        plate_text=crop_data['plate_text'],
+                        confidence=crop_data['confidence'],
+                        cropped_plate=crop_img,
+                        bbox=bbox,
+                        track_id=crop_data['track_id'],
+                        frame_number=crop_data['frame_num'],
+                        is_valid=True,
+                        session_id=session_id
+                    )
+                    saved_count += 1
+                    print(f"✓ Manual review saved: {crop_data['plate_text']} (Track {crop_data['track_id']}, ID={detection_id})")
+            except Exception as e:
+                print(f"  Warning: Failed to save manual review crop: {e}")
+                continue
+        
+        return {
+            'message': f'Successfully saved {saved_count} manual review detections',
+            'saved_count': saved_count
+        }, 200
+        
+    except Exception as e:
+        return {'error': f'Failed to confirm manual review: {str(e)}'}, 500
+
+
 @detection_bp.route('/statistics', methods=['GET'])
 def get_statistics():
     """Get detection statistics for user."""

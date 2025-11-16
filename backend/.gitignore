@@ -188,6 +188,8 @@ data/outputs/*.txt
 data/crops/*.jpg
 data/crops/*.jpeg
 data/crops/*.png
+data/crops/preview/
+data/crops/manual_review/
 
 # CSV/Excel data
 data/*.csv

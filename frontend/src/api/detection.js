@@ -32,6 +32,24 @@ export const detectionAPI = {
   getSessionDetections: (sessionId) =>
     api.get(`/detection/session/${sessionId}`),
 
+  getPreviewDetections: (sessionId) =>
+    api.get(`/detection/preview/${sessionId}`),
+
+  confirmDetections: (sessionId, trackIds) =>
+    api.post('/detection/confirm-detections', {
+      session_id: sessionId,
+      track_ids: trackIds,
+    }),
+
+  getManualReviewCrops: (sessionId) =>
+    api.get(`/detection/manual-review/${sessionId}`),
+
+  confirmManualReview: (sessionId, crops) =>
+    api.post('/detection/confirm-manual-review', {
+      session_id: sessionId,
+      crops: crops,
+    }),
+
   getStatistics: () =>
     api.get('/detection/statistics'),
 

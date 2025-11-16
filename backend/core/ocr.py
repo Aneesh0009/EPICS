@@ -111,7 +111,7 @@ class LicensePlateOCR:
             text_orig, conf_orig, meta_orig = self._read_tesseract(plate_img)
         
         # If confidence is low, try with preprocessed image
-        if conf_orig < 0.5 and preprocess:
+        if conf_orig < 0.6 and preprocess:  # Increased threshold from 0.5
             plate_img_prep = self._preprocess_for_ocr(plate_img)
             
             if self.primary_ocr == "easyocr" and self.easy_reader:
@@ -127,8 +127,8 @@ class LicensePlateOCR:
             text, conf, meta = text_orig, conf_orig, meta_orig
             meta['used_preprocessing'] = False
 
-        # Fallback to secondary OCR if primary fails
-        if self.use_fallback and (conf < self.conf_threshold or not text):
+        # Fallback to secondary OCR if primary fails OR if confidence is low
+        if self.use_fallback and conf < self.conf_threshold:
             if self.primary_ocr == "easyocr" and self.tesseract_available:
                 text_fb, conf_fb, meta_fb = self._read_tesseract(plate_img)
             elif self.primary_ocr == "tesseract" and self.easy_reader:
@@ -161,6 +161,7 @@ class LicensePlateOCR:
             results = self.easy_reader.readtext(
                 plate_img,
                 paragraph=False,  # Detect individual text regions
+                detail=1,  # Get detailed results with bbox and confidence
                 batch_size=1
             )
             
@@ -170,17 +171,30 @@ class LicensePlateOCR:
             # Sort results by x-coordinate (left to right) to maintain order
             results = sorted(results, key=lambda x: x[0][0][0])
             
-            # Combine all detected text
+            # Combine all detected text with intelligent spacing
             texts = []
             confidences = []
+            x_positions = []
+            
             for (bbox, text, conf) in results:
                 # Filter out very low confidence detections
                 if conf >= 0.3:  # Lower threshold to capture more text
-                    texts.append(text)
+                    texts.append(text.strip())
                     confidences.append(conf)
+                    # Get x-position of text center
+                    x_center = (bbox[0][0] + bbox[1][0]) / 2
+                    x_positions.append(x_center)
 
-            # Combine text without spaces first, then add spaces for formatting
-            combined_text = "".join(texts)
+            # Combine text with smart spacing based on x-position gaps
+            combined_text = ""
+            for i, txt in enumerate(texts):
+                combined_text += txt
+                # Add space if there's a significant gap to next character
+                if i < len(texts) - 1:
+                    gap = x_positions[i+1] - x_positions[i]
+                    avg_width = 30  # Approximate character width
+                    if gap > avg_width * 1.5:  # Significant gap
+                        combined_text += " "
             
             # Calculate weighted average confidence
             if confidences:
@@ -267,42 +281,60 @@ class LicensePlateOCR:
         else:
             gray = plate_img
 
-        # Resize to larger size for better OCR (3x upscaling to capture more detail)
-        scale = 3
+        # CRITICAL: Upsample 2x for better OCR (production ANPR standard)
+        scale = 2  # Changed from 3 to 2 (more stable)
         h, w = gray.shape
         resized = cv2.resize(
             gray,
             (w * scale, h * scale),
-            interpolation=cv2.INTER_CUBIC
+            interpolation=cv2.INTER_LINEAR  # Changed from INTER_CUBIC for speed
         )
 
-        # Apply lighter bilateral filter to reduce noise while preserving edges
-        denoised = cv2.bilateralFilter(resized, 5, 50, 50)
+        # Apply fastNlMeansDenoising (better for plate text than bilateral)
+        denoised = cv2.fastNlMeansDenoising(resized, h=12)  # Reduced from 15 for speed
+        
+        # Morphological glare suppression: reduce specular highlights
+        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
+        denoised = cv2.morphologyEx(denoised, cv2.MORPH_CLOSE, kernel, iterations=1)
+        
+        # Slight sharpening to enhance digit edges (production ANPR technique)
+        blur = cv2.GaussianBlur(denoised, (0, 0), sigmaX=1.0)
+        denoised = cv2.addWeighted(denoised, 1.5, blur, -0.5, 0)
 
-        # Apply adaptive thresholding with larger block size to avoid cutting text
+        # Slight sharpening to enhance digit edges (production ANPR technique)
+        blur = cv2.GaussianBlur(denoised, (0, 0), sigmaX=1.0)
+        denoised = cv2.addWeighted(denoised, 1.5, blur, -0.5, 0)
+
+        # Apply adaptive thresholding with production ANPR settings
         binary = cv2.adaptiveThreshold(
             denoised,
             255,
             cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
             cv2.THRESH_BINARY,
-            25,  # Increased from 11 to preserve more text
-            5    # Increased from 2 for better separation
+            15,  # Changed from 25 to 15 (better for 2x upscaling)
+            5
         )
 
-        # Light morphological operations to clean up (smaller kernel)
+        # Minimal morphology (production ANPR uses very light morphology)
         kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (2, 2))
         morph = cv2.morphologyEx(binary, cv2.MORPH_CLOSE, kernel, iterations=1)
+        
+        # Final resize to consistent height for OCR stability (production standard)
+        h, w = morph.shape[:2]
+        target_h = max(80, int(h * 1.2))  # Scale to at least 80px height
+        if h < target_h:
+            scale = target_h / h
+            morph = cv2.resize(morph, (int(w * scale), target_h), interpolation=cv2.INTER_LINEAR)
 
         return morph
 
     def _clean_text(self, text: str) -> str:
         """
-        Clean OCR text output.
+        Clean OCR text output without aggressive character substitutions.
         Steps:
         1. Remove extra whitespace
         2. Convert to uppercase
         3. Remove non-alphanumeric characters
-        4. Apply common OCR corrections
         Args:
             text: Raw OCR text
         Returns:
@@ -320,67 +352,122 @@ class LicensePlateOCR:
         # Remove non-alphanumeric except spaces and hyphens
         text = re.sub(r'[^A-Z0-9 -]', '', text)
 
-        # Common OCR corrections for license plates
-        # These are contextual and can be improved
-        corrections = {
-            'O': '0', # O to zero in number positions
-            'I': '1', # I to one in number positions
-            'S': '5', # S to 5 in number positions
-            'B': '8', # B to 8 in number positions
-            'Z': '2', # Z to 2 in number positions
-            'G': '6', # G to 6 in number positions
-        }
-
-        # Note: Full contextual correction would require position analysis
-        # This is a simplified version
+        # DO NOT apply character corrections here - let PlateTextCleaner handle it
+        # with proper context awareness to avoid MH→IH, MH→NH misreads
         return text.strip()
 
     def validate_indian_plate(self, text: str) -> bool:
         """
         Validate if text matches Indian license plate format.
-        Indian plate format:
-        - 2 letters (state code)
-        - 2 digits (district code)
-        - 1-2 letters (series code)
-        - 4 digits (unique number)
+        Supports all official formats:
+        - Standard: AP16AB1234
+        - BH Series: 21BH45AA1234
+        - Temporary: TR458963, TEMP5698741
+        - Diplomat: CC123A456, CD45B789, UN67C890
+        - Military: A12B3456
+        - Old formats with variations
         Args:
             text: License plate text
         Returns:
             True if valid Indian plate format
         """
-        # Remove spaces and hyphens for format check
-        normalized = text.replace(' ', '').replace('-', '')
-
-        # Check basic format: 2 letters + 2 digits + 1-2 letters + 4 digits
-        if not re.match(r'^[A-Z]{2}[0-9]{2}[A-Z]{1,2}[0-9]{4}$', normalized):
+        if not text:
             return False
-
-        # Add spaces for standard format
-        formatted = f"{normalized[:2]} {normalized[2:4]} {normalized[4:-4]} {normalized[-4:]}"
-
-        # Check against pattern
-        return self.plate_pattern.match(formatted) is not None
+        
+        # Normalize: remove spaces/hyphens, uppercase
+        normalized = text.upper().replace(' ', '').replace('-', '')
+        
+        if len(normalized) < 4:  # Minimum viable plate length
+            return False
+        
+        # Master regex - supports 99% of Indian plates
+        patterns = [
+            # Standard format: XX00XX0000 (most common)
+            r'^[A-Z]{2}\d{1,2}[A-Z]{1,3}\d{1,4}$',
+            
+            # BH Series (Bharat Series): 22BH96Q1234
+            r'^\d{2}BH\d{2}[A-Z]{1,2}\d{4}$',
+            
+            # Temporary Registration: TR458963, TEMP5698741
+            r'^(TR|TEMP|TEMPORARY)\d{4,7}$',
+            
+            # Diplomat plates: CC123A456, CD45B789, UN67C890
+            r'^(CC|CD|UN)\d{1,3}[A-Z]?\d{3}$',
+            
+            # Military plates: A12B3456
+            r'^[A-Z]\d{1,2}[A-Z]\d{4}$',
+            
+            # Old format without series: AP1234, DL4589
+            r'^[A-Z]{2}\d{3,4}$',
+        ]
+        
+        # Check against all patterns
+        for pattern in patterns:
+            if re.match(pattern, normalized):
+                return True
+        
+        return False
 
     def format_plate_text(self, text: str) -> str:
         """
         Format plate text to standard Indian format.
+        Handles multiple formats: standard, BH series, temporary, diplomat, military.
         Args:
             text: Raw plate text
         Returns:
-            Formatted plate text (e.g., "MH 12 AB 1234")
+            Formatted plate text (e.g., "MH 12 AB 1234", "22 BH 96 Q 1234")
         """
         # Remove spaces and hyphens
-        clean = text.replace(' ', '').replace('-', '')
-        if len(clean) < 8:
+        clean = text.upper().replace(' ', '').replace('-', '')
+        if len(clean) < 4:
             return text
 
-        # Format: XX 00 XX 0000
         try:
-            state = clean[:2]
-            district = clean[2:4]
-            series = clean[4:-4]
-            number = clean[-4:]
-            return f"{state} {district} {series} {number}"
+            # BH Series: 22BH96Q1234 → 22 BH 96 Q 1234
+            if re.match(r'^\d{2}BH\d{2}[A-Z]{1,2}\d{4}$', clean):
+                return f"{clean[:2]} BH {clean[4:6]} {clean[6:-4]} {clean[-4:]}"
+            
+            # Temporary: TR458963 → TR 458963
+            if re.match(r'^(TR|TEMP|TEMPORARY)\d{4,7}$', clean):
+                prefix = 'TR' if clean.startswith('TR') else ('TEMP' if clean.startswith('TEMP') else 'TEMPORARY')
+                number = clean[len(prefix):]
+                return f"{prefix} {number}"
+            
+            # Diplomat: CC123A456 → CC 123 A 456
+            if re.match(r'^(CC|CD|UN)\d{1,3}[A-Z]?\d{3}$', clean):
+                prefix = clean[:2]
+                rest = clean[2:]
+                # Try to split into number + letter + number
+                match = re.match(r'(\d{1,3})([A-Z]?)(\d{3})$', rest)
+                if match:
+                    return f"{prefix} {match.group(1)} {match.group(2)} {match.group(3)}".replace('  ', ' ').strip()
+            
+            # Military: A12B3456 → A 12 B 3456
+            if re.match(r'^[A-Z]\d{1,2}[A-Z]\d{4}$', clean):
+                match = re.match(r'^([A-Z])(\d{1,2})([A-Z])(\d{4})$', clean)
+                if match:
+                    return f"{match.group(1)} {match.group(2)} {match.group(3)} {match.group(4)}"
+            
+            # Standard format: XX00XX0000 → XX 00 XX 0000
+            if len(clean) >= 8 and re.match(r'^[A-Z]{2}\d', clean):
+                state = clean[:2]
+                # Find where district number starts
+                district_match = re.match(r'^[A-Z]{2}(\d{1,2})', clean)
+                if district_match:
+                    district_len = len(district_match.group(1))
+                    district = clean[2:2+district_len]
+                    remaining = clean[2+district_len:]
+                    if len(remaining) >= 5:
+                        series = remaining[:-4]
+                        number = remaining[-4:]
+                        return f"{state} {district} {series} {number}"
+            
+            # Old format without series: AP1234 → AP 1234
+            if re.match(r'^[A-Z]{2}\d{3,4}$', clean):
+                return f"{clean[:2]} {clean[2:]}"
+            
+            # Default: return as-is if no pattern matches
+            return text
         except:
             return text
 
