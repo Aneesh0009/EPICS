@@ -138,9 +138,9 @@ secrets.json
 
 # YOLO Models - Keep tracked models, ignore temp ones
 *.pt
-!yolov9c.pt
+!yolov8x.pt
 *.onnx
-!yolov9c.onnx
+!yolov8x.onnx
 *.weights
 *.tflite
 *.mlmodel
@@ -165,6 +165,10 @@ backend/data/outputs/*.avi
 # Cropped images
 backend/data/crops/*.jpg
 backend/data/crops/*.png
+
+# Test images and debug snapshots
+backend/data/test_images/
+backend/test_detection_result.*
 
 # CSV data files
 backend/data/*.csv

@@ -468,7 +468,8 @@ class LicensePlateOCR:
             
             # Default: return as-is if no pattern matches
             return text
-        except:
+        except Exception as e:
+            print(f"Warning: Text formatting error: {e}")
             return text
 
 class TemporalVoting:

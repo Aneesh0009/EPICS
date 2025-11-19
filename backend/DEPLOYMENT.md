@@ -63,14 +63,14 @@ pip install -r requirements.txt
 Ensure models exist:
 ```
 models/
-  ├── yolov9c.pt      # Main detection model
-  └── yolov9c.onnx    # Optional: ONNX version
+  ├── yolov8x.pt      # Main detection model (nighttime trained)
+  └── yolov8x.onnx    # Optional: ONNX version
 ```
 
 Download if missing:
 ```bash
-# YOLOv9c from Ultralytics
-python -c "from ultralytics import YOLO; YOLO('yolov9c.pt')"
+# YOLOv8x from Ultralytics (use your trained best.pt file)
+cp /path/to/your/best.pt models/yolov8x.pt
 ```
 
 ---
@@ -355,7 +355,7 @@ python scripts/convert_to_onnx.py
 
 Update config to use ONNX model:
 ```python
-model_path = "models/yolov9c.onnx"
+model_path = "models/yolov8x.onnx"
 use_onnx = True
 ```
 
@@ -492,8 +492,9 @@ For deployment on edge devices (Jetson Nano, Raspberry Pi):
 - Whitelist IP in MongoDB Atlas
 
 **2. "Model not found"**
-- Ensure `models/yolov9c.pt` exists
-- Download using Ultralytics
+- Ensure `models/yolov8x.pt` exists
+- Copy your trained best.pt to models/yolov8x.pt
+- Or download from Ultralytics: `yolo download yolov8x.pt`
 
 **3. "Out of memory"**
 - Reduce batch size

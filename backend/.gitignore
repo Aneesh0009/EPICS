@@ -1,6 +1,6 @@
 # ============================================
 # BACKEND GITIGNORE
-# Flask + Python + YOLOv9c Detection System
+# Flask + Python + YOLOv8x Detection System
 # ============================================
 
 # ============================================
@@ -146,9 +146,9 @@ dmypy.json
 
 # YOLO Model Weights (large files)
 models/*.pt
-!models/yolov9c.pt
+!models/yolov8x.pt
 models/*.onnx
-!models/yolov9c.onnx
+!models/yolov8x.onnx
 models/*.weights
 models/*.tflite
 models/*.mlmodel
@@ -190,6 +190,10 @@ data/crops/*.jpeg
 data/crops/*.png
 data/crops/preview/
 data/crops/manual_review/
+
+# Test images & debug outputs
+data/test_images/
+test_detection_result.*
 
 # CSV/Excel data
 data/*.csv

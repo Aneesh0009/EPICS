@@ -1,5 +1,5 @@
 """
-YOLOv9c License Plate Detector Module
+YOLOv8x License Plate Detector Module
 Uses PyTorch inference via Ultralytics
 Optimized for nighttime vehicle plate detection
 Author: AI Research Team
@@ -11,25 +11,27 @@ from pathlib import Path
 from typing import List, Tuple, Optional
 class LicensePlateDetector:
     """
-    YOLOv9c-based license plate detector with PyTorch inference.
+    YOLOv8x-based license plate detector with PyTorch inference.
     Detects license plates in images with configurable confidence and IoU thresholds.
     """
     def __init__(
         self,
-        model_path: str = "models/yolov9c.pt",
+        model_path: str = "models/yolov8x.pt",
         conf_threshold: float = 0.10,
         iou_threshold: float = 0.30,
         device: str = "cuda",
-        multi_scale: bool = True
+        multi_scale: bool = True,
+        imgsz: int = 1280
     ):
         """
         Initialize the license plate detector.
         
         Args:
-            model_path: Path to YOLOv9c model (.pt)
+            model_path: Path to YOLOv8x model (.pt)
             conf_threshold: Confidence threshold for detections (0.0-1.0)
             iou_threshold: IoU threshold for NMS (0.0-1.0)
             device: Device to use ('cuda' or 'cpu')
+            imgsz: YOLO inference image size (640/1280/1920) - industry tuning point
         """
         # Resolve model path relative to project root
         model_path_obj = Path(model_path)
@@ -43,6 +45,7 @@ class LicensePlateDetector:
         self.conf_threshold = conf_threshold
         self.iou_threshold = iou_threshold
         self.multi_scale = multi_scale
+        self.imgsz = imgsz  # Industry tuning: YOLO inference size
         
         # Set device with CUDA availability check
         if device == "cuda":
@@ -59,7 +62,7 @@ class LicensePlateDetector:
         print(f"✓ Detector initialized: {self.model_path.name}")
         print(f"  Device: {self.device}")
     def _load_model(self):
-        """Load YOLOv9c PyTorch model.
+        """Load YOLOv8x PyTorch model.
 
         If the configured model file does not exist or fails to load, fall back to
         an official Ultralytics model (`yolov8n.pt`) which will be auto-downloaded
@@ -97,7 +100,7 @@ class LicensePlateDetector:
         except Exception as e:
             raise RuntimeError(f"Failed to load model: {e}")
     def _load_pytorch_model(self):
-        """Load PyTorch YOLOv9c model using Ultralytics."""
+        """Load PyTorch YOLOv8x model using Ultralytics."""
         try:
             from ultralytics import YOLO
             self.model = YOLO(str(self.model_path))
@@ -139,88 +142,49 @@ class LicensePlateDetector:
         return_crops: bool
     ) -> Tuple[List[List[int]], List[float], List[np.ndarray]]:
         """
-        PyTorch inference implementation using documented Boxes API with multi-scale detection.
+        PyTorch inference implementation using documented Boxes API.
+        Optimized for nighttime-trained YOLOv8x model.
         Args:
             frame: Input BGR image
             return_crops: Whether to return cropped regions
         Returns:
             Tuple of (boxes, confidences, crops)
         """
-        # Pre-enhance image for better detection (helps with difficult plates)
-        # Apply mild CLAHE to improve contrast
-        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-        clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
-        enhanced_gray = clahe.apply(gray)
-        frame_enhanced = cv2.cvtColor(enhanced_gray, cv2.COLOR_GRAY2BGR)
+        # Skip pre-enhancement for nighttime-trained model
+        # Model is already trained on nighttime images - additional processing may degrade quality
         
-        # Multi-scale detection: test at different image sizes
-        all_boxes = []
-        all_confidences = []
+        # Single-scale detection (multi-scale disabled for speed)
+        # YOLOv8x is robust enough without multi-scale
+        # Industry tuning: imgsz controls accuracy vs speed tradeoff
+        results = self.model.predict(
+            frame,
+            conf=self.conf_threshold,
+            iou=self.iou_threshold,
+            imgsz=self.imgsz,  # 640=fast, 1280=balanced, 1920=accurate
+            verbose=False
+        )
         
-        if self.multi_scale:
-            # Test at original size and 0.8x, 1.2x scales
-            scales = [0.8, 1.0, 1.2]
-        else:
-            scales = [1.0]
+        # Extract detections
+        boxes = []
+        confidences = []
         
-        h_orig, w_orig = frame.shape[:2]
-        
-        for scale in scales:
-            if scale != 1.0:
-                h_scaled = int(h_orig * scale)
-                w_scaled = int(w_orig * scale)
-                frame_scaled = cv2.resize(frame_enhanced, (w_scaled, h_scaled), interpolation=cv2.INTER_LINEAR)
-            else:
-                frame_scaled = frame_enhanced
+        if len(results) > 0 and results[0].boxes is not None:
+            det = results[0].boxes
+            xyxy_coords = det.xyxy.cpu().numpy().astype(int)
+            conf_scores = det.conf.cpu().numpy()
             
-            results = self.model.predict(
-                frame_scaled,
-                conf=self.conf_threshold,
-                iou=self.iou_threshold,
-                verbose=False
-            )
+            h, w = frame.shape[:2]
             
-            # Extract detections and scale back to original size
-            if len(results) > 0 and results[0].boxes is not None:
-                det = results[0].boxes
-                xyxy_coords = det.xyxy.cpu().numpy().astype(int)
-                conf_scores = det.conf.cpu().numpy()
+            for xyxy, conf in zip(xyxy_coords, conf_scores):
+                x1, y1, x2, y2 = xyxy
                 
-                for xyxy, conf in zip(xyxy_coords, conf_scores):
-                    x1, y1, x2, y2 = xyxy
-                    
-                    # Scale back to original size
-                    if scale != 1.0:
-                        x1 = int(x1 / scale)
-                        y1 = int(y1 / scale)
-                        x2 = int(x2 / scale)
-                        y2 = int(y2 / scale)
-                    
-                    # Ensure within bounds
-                    x1, y1 = max(0, x1), max(0, y1)
-                    x2, y2 = min(w_orig, x2), min(h_orig, y2)
-                    
-                    if x2 > x1 and y2 > y1:
-                        all_boxes.append([x1, y1, x2, y2])
-                        all_confidences.append(float(conf))
-        
-        # Apply NMS to remove duplicates from multi-scale detection
-        if len(all_boxes) > 0:
-            indices = cv2.dnn.NMSBoxes(
-                all_boxes,
-                all_confidences,
-                self.conf_threshold,
-                self.iou_threshold
-            )
-            
-            if len(indices) > 0:
-                indices = indices.flatten()
-                all_boxes = [all_boxes[i] for i in indices]
-                all_confidences = [all_confidences[i] for i in indices]
-        
-        # Use multi-scale results
-        boxes = all_boxes
-        confidences = all_confidences
+                # Ensure within bounds
+                x1, y1 = max(0, x1), max(0, y1)
+                x2, y2 = min(w, x2), min(h, y2)
+                
+                if x2 > x1 and y2 > y1:
+                    boxes.append([x1, y1, x2, y2])
+                    confidences.append(float(conf))
         
         # Get frame dimensions
         h, w = frame.shape[:2]
@@ -358,11 +322,11 @@ if __name__ == "__main__":
     print("Testing LicensePlateDetector...")
     try:
         # Check if model file exists before initializing
-        model_path = "models/yolov9c.pt"
+        model_path = "models/yolov8x.pt"
         if not Path(model_path).exists():
             print(f"⚠️ Model file not found: {model_path}")
-            print("Please ensure you have a valid YOLOv9c model file (.pt or .onnx)")
-            print("You can download one from: https://github.com/WongKinYiu/yolov9")
+            print("Please ensure you have a valid YOLOv8x model file (.pt or .onnx)")
+            print("You can download one from: https://github.com/ultralytics/ultralytics")
             exit(1)
         
         # Initialize detector

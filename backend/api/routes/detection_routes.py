@@ -558,8 +558,8 @@ def start_rtsp_stream():
         if user_id in rtsp_streams:
             try:
                 rtsp_streams[user_id]['cap'].release()
-            except:
-                pass
+            except Exception as e:
+                print(f"Warning: Failed to release RTSP stream: {e}")
         
         # Open RTSP stream
         import cv2

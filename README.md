@@ -60,7 +60,7 @@ night-plate-detection-yolov9c/
 │   │   └── services/       # Business logic
 │   ├── auth/               # Authentication
 │   ├── core/               # ML models
-│   │   ├── detector.py     # YOLOv9 detector
+│   │   ├── detector.py     # YOLOv8x detector (trained for nighttime)
 │   │   ├── ocr.py          # OCR engines
 │   │   ├── preprocess.py   # Image preprocessing
 │   │   ├── postprocess.py  # Text cleaning
@@ -254,8 +254,8 @@ gunicorn -w 4 -b 0.0.0.0:5000 "app_factory:create_app()"
 - ✅ MongoDB operations working
 
 ### Model Files
-Place your trained YOLOv9 model at:
-- `backend/models/yolov9c.pt` (PyTorch)
+Place your trained YOLOv8x model at:
+- `backend/models/yolov8x.pt` (PyTorch - nighttime trained)
 
 If model is missing, the system will auto-download `yolov8n.pt` as fallback.
 

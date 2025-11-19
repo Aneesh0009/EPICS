@@ -165,7 +165,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--dataset', required=True, help="Path to images root")
     parser.add_argument('--annotations', required=True, help="JSON annotations file")
-    parser.add_argument('--model', default='models/yolov9c.pt', help="Path to detector weights")
+    parser.add_argument('--model', default='models/yolov8x.pt', help="Path to detector weights")
     args = parser.parse_args()
 
     # Initialize components

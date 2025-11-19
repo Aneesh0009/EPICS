@@ -1,6 +1,6 @@
 # Placeholder for convert_to_onnx.py
 """
-Convert YOLOv9c PyTorch Model to ONNX Format
+Convert YOLOv8x PyTorch Model to ONNX Format
 """
 import argparse
 import shutil
@@ -16,7 +16,7 @@ def convert_to_onnx(
     dynamic: bool = True,
 ):
     """
-    Convert PyTorch YOLOv9c to ONNX.
+    Convert PyTorch YOLOv8x to ONNX.
 
     Args:
         weights_path: Path to .pt file
@@ -79,7 +79,7 @@ def convert_to_onnx(
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Convert YOLOv9c .pt to ONNX")
+    parser = argparse.ArgumentParser(description="Convert YOLOv8x .pt to ONNX")
     parser.add_argument("--weights", type=str, required=True, help="Path to .pt weights")
     parser.add_argument("--output", type=str, required=True, help="Output .onnx path")
     parser.add_argument("--imgsz", type=int, default=640, help="Input image size")
