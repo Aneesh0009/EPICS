@@ -276,14 +276,6 @@ If model is missing, the system will auto-download `yolov8n.pt` as fallback.
 - Check CUDA availability: `torch.cuda.is_available()`
 - Review backend logs for errors
 
-## 📄 License
-
-This project is for educational purposes. See license file for details.
-
-## 👥 Contributors
-
-- AI Research Team
-
 ## 🙏 Acknowledgments
 
 - YOLOv9 for object detection
